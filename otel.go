@@ -144,6 +144,7 @@ func (config Config) ToMiddleware() (echo.MiddlewareFunc, error) {
 	tracer := config.TracerProvider.Tracer(
 		ScopeName,
 		oteltrace.WithInstrumentationVersion(Version),
+		oteltrace.WithSchemaURL(semconv.SchemaURL),
 	)
 
 	metrics := config.Metrics
@@ -154,6 +155,7 @@ func (config Config) ToMiddleware() (echo.MiddlewareFunc, error) {
 		meter := config.MeterProvider.Meter(
 			ScopeName,
 			metric.WithInstrumentationVersion(Version),
+			metric.WithSchemaURL(semconv.SchemaURL),
 		)
 
 		tmp, mErr := NewMetrics(meter)

@@ -23,6 +23,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	"go.opentelemetry.io/otel/trace"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
 )
@@ -57,6 +58,24 @@ func durationPoints(t *testing.T, reader *sdkmetric.ManualReader) []attribute.Se
 func metricHas(set attribute.Set, key attribute.Key) bool {
 	_, ok := set.Value(key)
 	return ok
+}
+
+func TestScopeHasSchemaURL(t *testing.T) {
+	exporter, tp, reader, mp := newTestProviders()
+
+	e := echo.New()
+	e.Use(NewMiddlewareWithConfig(Config{ServerName: "foobar", TracerProvider: tp, MeterProvider: mp}))
+	e.GET("/ping", func(c *echo.Context) error { return c.NoContent(http.StatusOK) })
+	e.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/ping", http.NoBody))
+
+	spans := exporter.GetSpans()
+	assert.Len(t, spans, 1)
+	assert.Equal(t, semconv.SchemaURL, spans[0].InstrumentationScope.SchemaURL)
+
+	rm := metricdata.ResourceMetrics{}
+	assert.NoError(t, reader.Collect(t.Context(), &rm))
+	assert.Len(t, rm.ScopeMetrics, 1)
+	assert.Equal(t, semconv.SchemaURL, rm.ScopeMetrics[0].Scope.SchemaURL)
 }
 
 func TestPanicIsRecordedAndRepanicked(t *testing.T) {
